@@ -1,0 +1,33 @@
+# Portfolio backend
+
+Flask API scaffold using PostgreSQL. The database connection is configured in
+`config/database.py`; local settings are loaded from `.env`.
+
+## Run locally
+
+1. Make sure PostgreSQL is running and the `portfolio` database exists.
+2. Create and activate a virtual environment, then install dependencies:
+
+   ```powershell
+   python -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   pip install -r requirements.txt
+   ```
+
+3. Start the API:
+
+   ```powershell
+   python app.py
+   ```
+
+The health endpoint is `GET http://localhost:5000/api/health`. It checks the
+PostgreSQL connection and returns HTTP 503 if the database is unavailable.
+Update `.env` for your local PostgreSQL settings; it is excluded from Git.
+
+## Portfolio admin
+
+Set `ADMIN_PASSWORD` and `ADMIN_SESSION_SECRET` in `.env` to long, unique
+values before opening `/admin` in the frontend. The backend creates the
+portfolio content, project, and skill tables on startup and seeds initial
+content only when those tables are empty. The admin API requires a signed
+bearer token; tokens expire after eight hours.

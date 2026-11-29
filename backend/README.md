@@ -24,6 +24,18 @@ The health endpoint is `GET http://localhost:5000/api/health`. It checks the
 PostgreSQL connection and returns HTTP 503 if the database is unavailable.
 Update `.env` for your local PostgreSQL settings; it is excluded from Git.
 
+## Deploy on Render
+
+Set the service root directory to `backend` and use this start command:
+
+```sh
+gunicorn --bind 0.0.0.0:$PORT app:app
+```
+
+Set `FLASK_DEBUG=false` in the Render environment. If you set `HOST`, use
+`0.0.0.0`; the example configuration defaults to this so Render can detect the
+listening port.
+
 ## Portfolio admin
 
 Set `ADMIN_PASSWORD` and `ADMIN_SESSION_SECRET` in `.env` to long, unique

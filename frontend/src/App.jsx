@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { apiUrl } from './api.js'
 import AdminPanel from './AdminPanel.jsx'
 import AboutPage from './pages/AboutPage.jsx'
 import ContactPage from './pages/ContactPage.jsx'
@@ -23,8 +24,11 @@ function App() {
   const path = window.location.pathname.replace(/\/+$/, '') || '/'
 
   useEffect(() => {
-    fetch('/api/portfolio')
+    fetch(apiUrl('/api/portfolio'))
       .then(async (response) => {
+        if (!response.headers.get('content-type')?.includes('application/json')) {
+          throw new Error('The API returned a non-JSON response. Check VITE_API_BASE_URL.')
+        }
         const result = await response.json()
         if (!response.ok) throw new Error(result.error || 'Could not load portfolio content.')
         setPortfolio(result)

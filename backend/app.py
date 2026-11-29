@@ -13,9 +13,13 @@ load_dotenv()
 
 def create_app():
     app = Flask(__name__)
+    frontend_origin = os.getenv("FRONTEND_ORIGIN", "").rstrip("/")
+    allowed_origins = ["http://localhost:5173", "http://127.0.0.1:5173"]
+    if frontend_origin:
+        allowed_origins.append(frontend_origin)
     CORS(
         app,
-        resources={r"/api/*": {"origins": ["http://localhost:5173", "http://127.0.0.1:5173"]}},
+        resources={r"/api/*": {"origins": allowed_origins}},
     )
     app.register_blueprint(health_routes, url_prefix="/api")
     app.register_blueprint(portfolio_routes, url_prefix="/api")

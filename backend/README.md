@@ -34,7 +34,13 @@ gunicorn --bind 0.0.0.0:$PORT app:app
 
 Set `FLASK_DEBUG=false` in the Render environment. If you set `HOST`, use
 `0.0.0.0`; the example configuration defaults to this so Render can detect the
-listening port.
+listening port. Set `FRONTEND_ORIGIN` to the deployed frontend origin, such as
+`https://your-site.netlify.app`, to allow its browser requests to the API.
+
+For a frontend hosted separately on Netlify, set the Netlify environment
+variable `VITE_API_BASE_URL` to the Render service's base URL (for example,
+`https://your-backend.onrender.com`, without `/api`). Redeploy the frontend
+after adding it.
 
 ## Portfolio admin
 

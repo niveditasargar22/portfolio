@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { apiUrl } from './api.js'
 import './AdminPanel.css'
 
 const sectionFields = {
@@ -65,7 +66,7 @@ function AdminPanel() {
   const [busy, setBusy] = useState(false)
 
   async function send(path, options = {}, authToken = token) {
-    const response = await fetch(`/api${path}`, {
+    const response = await fetch(apiUrl(`/api${path}`), {
       ...options,
       headers: {
         ...(options.body ? { 'Content-Type': 'application/json' } : {}),
@@ -86,7 +87,7 @@ function AdminPanel() {
   useEffect(() => {
     if (!token) return undefined
     let active = true
-    fetch('/api/admin/content', { headers: { Authorization: `Bearer ${token}` } })
+    fetch(apiUrl('/api/admin/content'), { headers: { Authorization: `Bearer ${token}` } })
       .then(async (response) => {
         const result = await response.json().catch(() => ({}))
         if (!response.ok) throw new Error(result.error || 'Could not load portfolio content.')

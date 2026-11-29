@@ -53,6 +53,10 @@ function AdminPanel() {
   const [data, setData] = useState(null)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [recoveryCode, setRecoveryCode] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [authView, setAuthView] = useState('login')
   const [tab, setTab] = useState('Overview')
   const [projectDraft, setProjectDraft] = useState(null)
   const [skillDraft, setSkillDraft] = useState(null)
@@ -100,6 +104,7 @@ function AdminPanel() {
     event.preventDefault()
     setBusy(true)
     setError('')
+    setNotice('')
     try {
       const result = await send('/admin/login', {
         method: 'POST',
@@ -109,6 +114,33 @@ function AdminPanel() {
       setToken(result.token)
       setUsername('')
       setPassword('')
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function completePasswordReset(event) {
+    event.preventDefault()
+    setError('')
+    setNotice('')
+    if (newPassword !== confirmPassword) {
+      setError('Passwords do not match.')
+      return
+    }
+    setBusy(true)
+    try {
+      const result = await send('/admin/password-reset', {
+        method: 'POST',
+        body: JSON.stringify({ username, recovery_code: recoveryCode, password: newPassword }),
+      }, '')
+      setNotice(result.message)
+      setRecoveryCode('')
+      setNewPassword('')
+      setConfirmPassword('')
+      setPassword('')
+      setAuthView('login')
     } catch (requestError) {
       setError(requestError.message)
     } finally {
@@ -217,19 +249,51 @@ function AdminPanel() {
     return (
       <main className="admin-login">
         <a className="admin-back-link" href="/">← Back to portfolio</a>
-        <form className="login-card" onSubmit={handleLogin}>
-          <div className="admin-eyebrow">Portfolio control room</div>
-          <h1>Welcome back.</h1>
-          <p>Sign in to update your pages, projects, and skills.</p>
-          <label htmlFor="admin-username">Admin username</label>
-          <input id="admin-username" type="text" autoComplete="username"
-            value={username} onChange={(event) => setUsername(event.target.value)} required />
-          <label htmlFor="admin-password">Admin password</label>
-          <input id="admin-password" type="password" autoComplete="current-password"
-            value={password} onChange={(event) => setPassword(event.target.value)} required />
-          {error && <div className="admin-alert admin-alert-error" role="alert">{error}</div>}
-          <button className="admin-primary-button" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'} <span>↗</span></button>
-        </form>
+        {authView === 'forgot' ? (
+          <form className="login-card" onSubmit={completePasswordReset}>
+            <div className="admin-eyebrow">Portfolio control room</div>
+            <h1>Reset your password.</h1>
+            <p>Enter the recovery code configured in the backend, then choose a new password.</p>
+            <label htmlFor="reset-admin-username">Admin username</label>
+            <input id="reset-admin-username" type="text" autoComplete="username"
+              value={username} onChange={(event) => setUsername(event.target.value)} required />
+            <label htmlFor="admin-recovery-code">Recovery code</label>
+            <input id="admin-recovery-code" type="password" autoComplete="off"
+              value={recoveryCode} onChange={(event) => setRecoveryCode(event.target.value)} required />
+            <label htmlFor="new-admin-password">New password</label>
+            <input id="new-admin-password" type="password" autoComplete="new-password"
+              minLength="12" maxLength="1024" value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)} required />
+            <label htmlFor="confirm-admin-password">Confirm new password</label>
+            <input id="confirm-admin-password" type="password" autoComplete="new-password"
+              minLength="12" maxLength="1024" value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)} required />
+            {error && <div className="admin-alert admin-alert-error" role="alert">{error}</div>}
+            {notice && <div className="admin-alert admin-alert-success" role="status">{notice}</div>}
+            <button className="admin-primary-button" disabled={busy}>{busy ? 'Updating…' : 'Update password'} <span>↗</span></button>
+            <button type="button" className="login-link" onClick={() => { setAuthView('login'); setError(''); setNotice('') }}>
+              Back to sign in
+            </button>
+          </form>
+        ) : (
+          <form className="login-card" onSubmit={handleLogin}>
+            <div className="admin-eyebrow">Portfolio control room</div>
+            <h1>Welcome back.</h1>
+            <p>Sign in to update your pages, projects, and skills.</p>
+            <label htmlFor="admin-username">Admin username</label>
+            <input id="admin-username" type="text" autoComplete="username"
+              value={username} onChange={(event) => setUsername(event.target.value)} required />
+            <label htmlFor="admin-password">Admin password</label>
+            <input id="admin-password" type="password" autoComplete="current-password"
+              value={password} onChange={(event) => setPassword(event.target.value)} required />
+            {error && <div className="admin-alert admin-alert-error" role="alert">{error}</div>}
+            {notice && <div className="admin-alert admin-alert-success" role="status">{notice}</div>}
+            <button className="admin-primary-button" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'} <span>↗</span></button>
+            <button type="button" className="login-link" onClick={() => { setAuthView('forgot'); setError(''); setNotice('') }}>
+              Forgot password?
+            </button>
+          </form>
+        )}
       </main>
     )
   }

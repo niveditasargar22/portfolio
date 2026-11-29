@@ -1,3 +1,4 @@
+import hmac
 import logging
 import os
 from functools import wraps
@@ -17,6 +18,7 @@ CONTENT_FIELDS = {
     "projects": {"title", "subtitle"},
     "contact": {"title", "message", "email", "linkedin", "github"},
 }
+PASSWORD_RESET_CODE_MIN_LENGTH = 32
 
 
 def _serializer():
@@ -35,8 +37,22 @@ def require_admin(handler):
         if scheme.lower() != "bearer" or not token or serializer is None:
             return jsonify({"error": "Admin authentication required."}), 401
         try:
-            serializer.loads(token, max_age=8 * 60 * 60)
+            claims = serializer.loads(token, max_age=8 * 60 * 60)
         except (BadSignature, SignatureExpired):
+            return jsonify({"error": "Admin session is invalid or expired."}), 401
+        if (
+            not isinstance(claims, dict)
+            or claims.get("admin") is not True
+            or not isinstance(claims.get("username"), str)
+            or type(claims.get("auth_version")) is not int
+        ):
+            return jsonify({"error": "Admin session is invalid or expired."}), 401
+        try:
+            auth_version = portfolio_model.get_admin_auth_version(claims["username"])
+        except PostgresError:
+            logger.exception("Could not verify admin session")
+            return jsonify({"error": "Admin authentication is temporarily unavailable."}), 503
+        if auth_version != claims["auth_version"]:
             return jsonify({"error": "Admin session is invalid or expired."}), 401
         return handler(*args, **kwargs)
 
@@ -68,18 +84,66 @@ def admin_login():
         return jsonify({"error": "Username and password are required."}), 400
 
     try:
-        password_hash = portfolio_model.get_admin_password_hash(username)
+        admin = portfolio_model.get_admin_user(username)
     except PostgresError:
         logger.exception("Could not verify admin credentials")
         return jsonify({"error": "Admin sign-in is temporarily unavailable."}), 503
 
-    if not password_hash or not check_password_hash(password_hash, password):
+    if not admin or not check_password_hash(admin["password_hash"], password):
         return jsonify({"error": "Incorrect password."}), 401
 
     serializer = _serializer()
     if serializer is None:
         return jsonify({"error": "Admin session signing is not configured."}), 503
-    return jsonify({"token": serializer.dumps({"admin": True})})
+    return jsonify(
+        {
+            "token": serializer.dumps(
+                {
+                    "admin": True,
+                    "username": username,
+                    "auth_version": admin["auth_version"],
+                }
+            )
+        }
+    )
+
+
+def recover_admin_password():
+    payload = request.get_json(silent=True) or {}
+    if not isinstance(payload, dict):
+        return jsonify({"error": "Username, recovery code, and new password are required."}), 400
+    username = payload.get("username")
+    recovery_code = payload.get("recovery_code")
+    password = payload.get("password")
+    if (
+        not isinstance(username, str)
+        or not username.strip()
+        or len(username) > 256
+        or not isinstance(recovery_code, str)
+        or not recovery_code
+        or len(recovery_code) > 1024
+        or not isinstance(password, str)
+    ):
+        return jsonify({"error": "Username, recovery code, and new password are required."}), 400
+    if len(password) < 12:
+        return jsonify({"error": "Password must be at least 12 characters."}), 400
+    if len(password) > 1024:
+        return jsonify({"error": "Password must be 1024 characters or fewer."}), 400
+
+    expected_code = os.getenv("ADMIN_RECOVERY_CODE", "")
+    if len(expected_code) < PASSWORD_RESET_CODE_MIN_LENGTH or not expected_code.isascii():
+        return jsonify({"error": "Password recovery is not configured."}), 503
+    if not hmac.compare_digest(recovery_code, expected_code):
+        return jsonify({"error": "Invalid username or recovery code."}), 401
+
+    try:
+        updated = portfolio_model.reset_admin_password(username.strip(), password)
+    except PostgresError:
+        logger.exception("Could not reset admin password")
+        return jsonify({"error": "Password reset is temporarily unavailable."}), 503
+    if not updated:
+        return jsonify({"error": "Invalid username or recovery code."}), 401
+    return jsonify({"message": "Password updated. You can now sign in."})
 
 
 @require_admin

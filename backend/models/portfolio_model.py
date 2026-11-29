@@ -1,6 +1,7 @@
 from contextlib import contextmanager
 
 from psycopg2.extras import Json, RealDictCursor
+from werkzeug.security import generate_password_hash
 
 from config.database import get_connection
 
@@ -91,7 +92,12 @@ def initialize_database():
             )
             """
         )
-
+        cursor.execute(
+            """
+            ALTER TABLE admin_users
+            ADD COLUMN IF NOT EXISTS auth_version INTEGER NOT NULL DEFAULT 0
+            """
+        )
         for section, content in defaults.items():
             cursor.execute(
                 """
@@ -180,6 +186,52 @@ def get_admin_password_hash(username):
     return row["password_hash"] if row else None
 
 
+def get_admin_user(username):
+    with database_cursor() as cursor:
+        cursor.execute(
+            "SELECT password_hash, auth_version FROM admin_users WHERE username = %s",
+            (username,),
+        )
+        return cursor.fetchone()
+
+
+def get_admin_auth_version(username):
+    with database_cursor() as cursor:
+        cursor.execute(
+            "SELECT auth_version FROM admin_users WHERE username = %s",
+            (username,),
+        )
+        row = cursor.fetchone()
+    return row["auth_version"] if row else None
+
+
+def reset_admin_password(username, password):
+    with database_cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT username FROM admin_users
+            WHERE username = %s
+            FOR UPDATE
+            """,
+            (username,),
+        )
+        row = cursor.fetchone()
+        if row is None:
+            return False
+        password_hash = generate_password_hash(password)
+        cursor.execute(
+            """
+            UPDATE admin_users
+            SET password_hash = %s, auth_version = auth_version + 1
+            WHERE username = %s
+            """,
+            (password_hash, username),
+        )
+        if cursor.rowcount != 1:
+            return False
+    return True
+
+
 def upsert_admin_user(username, password_hash):
     with database_cursor() as cursor:
         cursor.execute(
@@ -187,7 +239,8 @@ def upsert_admin_user(username, password_hash):
             INSERT INTO admin_users (username, password_hash)
             VALUES (%s, %s)
             ON CONFLICT (username) DO UPDATE
-            SET password_hash = EXCLUDED.password_hash
+            SET password_hash = EXCLUDED.password_hash,
+                auth_version = admin_users.auth_version + 1
             """,
             (username, password_hash),
         )

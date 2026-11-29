@@ -31,3 +31,11 @@ values before opening `/admin` in the frontend. The backend creates the
 portfolio content, project, and skill tables on startup and seeds initial
 content only when those tables are empty. The admin API requires a signed
 bearer token; tokens expire after eight hours.
+
+To enable **Forgot password** without an email provider, set
+`ADMIN_RECOVERY_CODE` in `.env` to a private random value of at least 32
+characters. Generate one with
+`py -c "import secrets; print(secrets.token_urlsafe(32))"`. Enter that code on
+the reset form with the admin username and a new password. The new password
+must be at least 12 characters; changing it invalidates existing admin
+sessions. Keep the recovery code out of source control and do not share it.

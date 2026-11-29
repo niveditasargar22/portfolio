@@ -10,7 +10,6 @@ def get_connection():
         dbname=os.getenv("DB_NAME", "portfolio"),
         user=os.getenv("DB_USER", "postgres"),
         password=os.getenv("DB_PASSWORD"),
-        
-        
+        sslmode=os.getenv("DB_SSLMODE", "prefer"),
         connect_timeout=5,
     )
